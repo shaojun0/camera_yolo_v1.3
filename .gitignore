@@ -1,0 +1,34 @@
+# ---- 生产凭证：配置文件不入库，换机器手工拷贝 ----
+# local.yaml / prod.yaml 含 RabbitMQ 密码与海康 app_secret
+config/local.yaml
+config/prod.yaml
+
+# ---- 大文件：留在硬盘，不进版本记录 ----
+media/
+models/
+offline_packages/
+eval_work/
+docx_build/
+paper_draft_v8_verify/
+logs/
+log/
+
+# ---- 论文稿与中间产物 ----
+*.docx
+*.doc
+*.ply
+
+# ---- Python 运行产物 ----
+__pycache__/
+*.pyc
+*.pyd
+.venv/
+venv/
+uv.lock
+
+# ---- 编辑器 / 系统 ----
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+*.swp

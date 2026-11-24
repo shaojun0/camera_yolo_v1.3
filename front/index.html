@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>视频分析系统</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c0f; --bg2: #111318; --bg3: #181c23;
+    --border: #1e2530; --border2: #2a3344;
+    --accent: #00e5ff; --green: #00e676; --red: #ff1744; --yellow: #ffd740;
+    --text: #e0e8f0; --text2: #7a8fa6; --text3: #3d4f63;
+    --mono: 'JetBrains Mono', monospace; --sans: 'Noto Sans SC', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); }
+  body::before {
+    content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background-image: linear-gradient(rgba(0,229,255,0.015) 1px, transparent 1px), linear-gradient(90deg, rgba(0,229,255,0.015) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+  header {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(10,12,15,0.92); backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px; height: 56px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .logo { font-family: var(--mono); font-size: 13px; font-weight: 700; letter-spacing: .15em; color: var(--accent); text-transform: uppercase; display: flex; align-items: center; gap: 10px; }
+  .logo-dot { width: 8px; height: 8px; background: var(--accent); border-radius: 50%; box-shadow: 0 0 8px var(--accent); animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(.8)} }
+  .header-stats { display: flex; gap: 24px; font-family: var(--mono); font-size: 11px; color: var(--text2); }
+  .stat-item { display: flex; align-items: center; gap: 6px; }
+  .stat-val { color: var(--text); font-weight: 500; }
+  main { position: relative; z-index: 1; display: grid; grid-template-columns: 320px 1fr; height: calc(100vh - 56px); min-height: 0; }
+  .sidebar { border-right: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; }
+  .panel { border-bottom: 1px solid var(--border); padding: 18px 20px; }
+  .panel-title { font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--text3); margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+  .panel-title::before { content: ''; width: 3px; height: 12px; background: var(--accent); border-radius: 2px; }
+  .form-group { margin-bottom: 10px; }
+  label { display: block; font-size: 11px; color: var(--text2); margin-bottom: 5px; font-family: var(--mono); letter-spacing: .05em; }
+  input, select { width: 100%; background: var(--bg3); border: 1px solid var(--border2); color: var(--text); padding: 7px 10px; font-family: var(--mono); font-size: 12px; border-radius: 4px; outline: none; transition: border-color .2s; appearance: none; }
+  input:focus, select:focus { border-color: var(--accent); }
+  input::placeholder { color: var(--text3); }
+  select { background-image: url("data:image/svg+xml,%3Csvg xmlns='h ttp://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%237a8fa6' stroke-width='1.5' fill='none'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; padding-right: 28px; cursor: pointer; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btn { width: 100%; padding: 9px; font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; border: none; border-radius: 4px; cursor: pointer; transition: all .2s; margin-top: 4px; }
+  .btn-primary { background: var(--accent); color: var(--bg); }
+  .btn-primary:hover { background: #33eeff; box-shadow: 0 0 20px rgba(0,229,255,.3); }
+  .btn-danger { background: transparent; color: var(--red); border: 1px solid rgba(255,23,68,.4); }
+  .btn-danger:hover { background: rgba(255,23,68,.1); border-color: var(--red); }
+  .btn-ghost { background: transparent; color: var(--text2); border: 1px solid var(--border2); }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-sm { padding: 6px 14px; font-size: 11px; width: auto; margin-top: 0; }
+  .stream-list { display: flex; flex-direction: column; flex: 1; overflow-y: auto; min-height: 0; }
+  .stream-item { padding: 12px 20px; border-bottom: 1px solid var(--border); cursor: pointer; transition: background .15s; position: relative; }
+  .stream-item:hover { background: var(--bg3); }
+  .stream-item.active { background: var(--bg3); }
+  .stream-item.active::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--accent); }
+  .stream-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .stream-id { font-family: var(--mono); font-size: 12px; font-weight: 500; }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .status-dot.running { background: var(--green); box-shadow: 0 0 6px var(--green); animation: pulse 2s infinite; }
+  .status-dot.stopped { background: var(--text3); }
+  .stream-meta { font-family: var(--mono); font-size: 10px; color: var(--text3); display: flex; flex-direction: column; gap: 4px; }
+  .tag { display: inline-flex; align-items: center; background: rgba(0,229,255,.08); border: 1px solid rgba(0,229,255,.2); color: var(--accent); font-family: var(--mono); font-size: 10px; padding: 2px 7px; border-radius: 3px; }
+  .tag.strategy { background: rgba(0,230,118,.08); border-color: rgba(0,230,118,.2); color: var(--green); }
+  .no-streams { padding: 28px 20px; text-align: center; font-family: var(--mono); font-size: 11px; color: var(--text3); line-height: 1.8; }
+ 
+  /* Content area */
+  .content-area { display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
+  .toolbar { padding: 14px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: var(--bg2); flex-shrink: 0; }
+  .toolbar-left { display: flex; align-items: center; gap: 12px; }
+  .stream-title { font-family: var(--mono); font-size: 13px; font-weight: 500; }
+  .toolbar-actions { display: flex; gap: 8px; }
+ 
+  /* Detail grid */
+  .detail-area { flex: 1; display: grid; grid-template-columns: 1fr 320px; grid-template-rows: 1fr auto; overflow: hidden; min-height: 0; }
+ 
+  /* Video panel */
+  .video-panel { background: #000; position: relative; display: flex; align-items: center; justify-content: center; grid-row: 1; }
+  #stream-img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .video-placeholder { display: flex; flex-direction: column; align-items: center; gap: 10px; color: var(--text3); font-family: var(--mono); font-size: 12px; }
+  .video-placeholder .icon { font-size: 32px; opacity: .3; }
+ 
+  /* Detection overlay info */
+  .detect-badge {
+    position: absolute; top: 12px; left: 12px;
+    background: rgba(0,0,0,.7); border: 1px solid var(--border2);
+    padding: 6px 10px; border-radius: 4px;
+    font-family: var(--mono); font-size: 11px; color: var(--accent);
+  }
+ 
+  /* Right side panel */
+  .side-panel { border-left: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
+  .side-section { padding: 16px; border-bottom: 1px solid var(--border); }
+  .section-label { font-family: var(--mono); font-size: 10px; letter-spacing: .2em; text-transform: uppercase; color: var(--text3); margin-bottom: 12px; }
+  .swap-row { display: flex; gap: 8px; align-items: flex-end; }
+  .swap-row .form-group { flex: 1; margin-bottom: 0; }
+ 
+  /* Detection list */
+  .detection-list { flex: 1; overflow-y: auto; padding: 12px 16px; min-height: 0; }
+  .det-item { padding: 7px 10px; margin-bottom: 6px; background: var(--bg3); border: 1px solid var(--border2); border-radius: 4px; font-family: var(--mono); font-size: 11px; }
+  .det-name { color: var(--accent); font-weight: 500; }
+  .det-conf { color: var(--text2); float: right; }
+  .det-bbox { color: var(--text3); font-size: 10px; margin-top: 3px; }
+ 
+  /* Log */
+  .log-area { border-top: 1px solid var(--border); padding: 12px 24px; max-height: 130px; overflow-y: auto; font-family: var(--mono); font-size: 11px; color: var(--text2); background: var(--bg2); grid-column: 1 / 3; }
+  .log-line { display: flex; gap: 12px; padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,.02); animation: fadeIn .3s ease; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(-4px)} to{opacity:1;transform:none} }
+  .log-time { color: var(--text3); flex-shrink: 0; }
+  .log-level-info { color: var(--accent); }
+  .log-level-warn { color: var(--yellow); }
+  .log-level-error { color: var(--red); }
+  .log-level-ok { color: var(--green); }
+ 
+  /* Empty state */
+  .empty-full { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 12px; color: var(--text3); font-family: var(--mono); font-size: 12px; grid-column: 1/3; }
+ 
+  /* Toast */
+  #toast { position: fixed; bottom: 24px; right: 24px; z-index: 999; display: flex; flex-direction: column; gap: 8px; }
+  .toast-item { background: var(--bg3); border: 1px solid var(--border2); border-left: 3px solid var(--accent); padding: 10px 16px; font-family: var(--mono); font-size: 12px; color: var(--text); border-radius: 4px; animation: slideIn .3s ease; box-shadow: 0 4px 20px rgba(0,0,0,.4); max-width: 320px; }
+  .toast-item.error { border-left-color: var(--red); }
+  .toast-item.ok { border-left-color: var(--green); }
+  @keyframes slideIn { from{opacity:0;transform:translateX(20px)} to{opacity:1;transform:none} }
+  ::-webkit-scrollbar { width: 4px; } ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><div class="logo-dot"></div>Vision · Analysis · System</div>
+  <div class="header-stats">
+    <div class="stat-item">活跃流 <span class="stat-val" id="stat-active">0</span></div>
+    <div class="stat-item">检测帧 <span class="stat-val" id="stat-frames">0</span></div>
+    <div class="stat-item">API <span class="stat-val">192.168.43.239:8000</span></div>
+  </div>
+</header>
+
+<main>
+  <aside class="sidebar">
+    <div class="panel">
+      <div class="panel-title">新建视频流</div>
+      <div class="form-group">
+        <label>本地视频文件</label>
+        <select id="in-video-select" onchange="onVideoSelect(this.value)">
+          <option value="">-- 选择本地视频 --</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>或手动输入 URL / 摄像头编号</label>
+        <input type="text" id="in-url" placeholder="rtsp://... 或 0 (USB)">
+      </div>
+      <div class="form-group">
+        <label>Camera ID（可选）</label>
+        <input type="text" id="in-camid" placeholder="留空自动生成">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>模型</label>
+          <select id="in-model"><option value="">加载中...</option></select>
+        </div>
+        <div class="form-group">
+          <label>策略</label>
+          <select id="in-strategy"><option value="">加载中...</option></select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>前置帧</label><input type="number" id="in-pre" value="5" min="1"></div>
+        <div class="form-group"><label>后置帧</label><input type="number" id="in-post" value="5" min="1"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>冷却(秒)</label><input type="number" id="in-cooldown" value="30" min="1"></div>
+        <div class="form-group"><label>FPS 限制</label><input type="number" id="in-fps" value="10" min="1"></div>
+      </div>
+      <button class="btn btn-primary" onclick="addStream()">▶ 启动视频流</button>
+    </div>
+
+    <div class="panel-title" style="padding:14px 20px 0;margin-bottom:0">活跃流</div>
+    <div class="stream-list" id="stream-list">
+      <div class="no-streams">暂无活跃流<br>在上方添加视频源</div>
+    </div>
+  </aside>
+
+  <div class="content-area">
+    <div class="toolbar" id="toolbar">
+      <div class="toolbar-left">
+        <span class="stream-title" id="selected-title">— 选择一路流查看详情</span>
+      </div>
+      <div class="toolbar-actions" id="toolbar-actions" style="display:none">
+        <button class="btn btn-ghost btn-sm" onclick="refreshStreams()">↻ 刷新</button>
+        <button class="btn btn-danger btn-sm" onclick="removeSelected()">✕ 停止</button>
+      </div>
+    </div>
+
+    <div class="detail-area" id="detail-area">
+      <div class="empty-full">
+        <div style="font-size:32px;opacity:.2">⊡</div>
+        <div>从左侧选择一路流</div>
+      </div>
+    </div>
+
+    <div class="log-area" id="log-area"></div>
+  </div>
+</main>
+
+<div id="toast"></div>
+
+<script>
+const API = window.location.origin + "/video_analysis";
+let streams = [];
+let selectedId = null;
+let ws = null;
+let frameCount = 0;
+
+async function init() {
+  await Promise.all([loadModels(), loadStrategies(), loadVideos(), refreshStreams()]);
+  setInterval(refreshStreams, 5000);
+}
+
+// ── API ───────────────────────────────────────────────
+async function apiFetch(path, opts = {}) {
+  const res = await fetch(API + path, { headers: { 'Content-Type': 'application/json' }, ...opts });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || res.statusText);
+  return data;
+}
+
+async function loadModels() {
+  try {
+    const data = await apiFetch('/models');
+    const sel = document.getElementById('in-model');
+    sel.innerHTML = data.models.map(m => `<option value="${m}">${m}</option>`).join('');
+  } catch(e) { log('warn', `加载模型失败: ${e.message}`); }
+}
+
+async function loadStrategies() {
+  try {
+    const data = await apiFetch('/strategies');
+    const sel = document.getElementById('in-strategy');
+    sel.innerHTML = data.strategies.map(s => `<option value="${s}">${s}</option>`).join('');
+  } catch(e) { log('warn', `加载策略失败: ${e.message}`); }
+}
+
+async function loadVideos() {
+  try {
+    const data = await apiFetch('/videos');
+    const sel = document.getElementById('in-video-select');
+    sel.innerHTML = '<option value="">-- 选择本地视频 --</option>' +
+      data.videos.map(v => `<option value="${v}">${v}</option>`).join('');
+  } catch(e) { log('warn', `加载视频列表失败: ${e.message}`); }
+}
+
+function onVideoSelect(val) {
+  if (val) document.getElementById('in-url').value = val;
+}
+
+async function refreshStreams() {
+  try {
+    streams = await apiFetch('/streams');
+    renderStreamList();
+    document.getElementById('stat-active').textContent = streams.filter(s => s.running).length;
+  } catch(e) { log('error', `刷新失败: ${e.message}`); }
+}
+
+async function addStream() {
+  const url = document.getElementById('in-url').value.trim();
+  const model = document.getElementById('in-model').value;
+  const strategy = document.getElementById('in-strategy').value;
+  const camid = document.getElementById('in-camid').value.trim();
+
+  if (!url && !camid) {
+    return toast('请输入视频源或摄像头ID', 'error');
+  }
+  if (!model || !strategy) return toast('请选择模型和策略', 'error');
+
+  const body = {
+    url: url,
+    model, 
+    strategy,
+    pre_frames: parseInt(document.getElementById('in-pre').value),
+    post_frames: parseInt(document.getElementById('in-post').value),
+    cooldown: parseFloat(document.getElementById('in-cooldown').value),
+    fps_limit: parseInt(document.getElementById('in-fps').value),
+  };
+
+  if (camid) body.camera_id = camid;
+
+  try {
+    const data = await apiFetch('/streams', { method: 'POST', body: JSON.stringify(body) });
+    toast(`流已启动: ${data.camera_id}`, 'ok');
+    log('ok', `启动 ${data.camera_id} | ${model} × ${strategy}`);
+    await refreshStreams();
+    selectStream(data.camera_id);
+  } catch(e) { toast(e.message, 'error'); log('error', e.message); }
+}
+
+async function removeSelected() {
+  if (!selectedId) return;
+  try {
+    await apiFetch(`/streams/${selectedId}`, { method: 'DELETE' });
+    toast(`已停止: ${selectedId}`, 'ok');
+    log('warn', `停止流 ${selectedId}`);
+    closeWs();
+    selectedId = null;
+    await refreshStreams();
+    renderDetail();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function swapModel() {
+  const model = document.getElementById('swap-model').value;
+  try {
+    await apiFetch(`/streams/${selectedId}/model`, { method: 'PUT', body: JSON.stringify({ model }) });
+    toast(`模型已切换: ${model}`, 'ok');
+    log('ok', `[${selectedId}] 模型 → ${model}`);
+    await refreshStreams(); renderDetail();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function swapStrategy() {
+  const strategy = document.getElementById('swap-strategy').value;
+  try {
+    await apiFetch(`/streams/${selectedId}/strategy`, { method: 'PUT', body: JSON.stringify({ strategy }) });
+    toast(`策略已切换: ${strategy}`, 'ok');
+    log('ok', `[${selectedId}] 策略 → ${strategy}`);
+    await refreshStreams(); renderDetail();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+// ── WebSocket ─────────────────────────────────────────
+function connectWs(camera_id) {
+  closeWs();
+  ws = new WebSocket(
+    (location.protocol === 'https:' ? 'wss://' : 'ws://') +
+    location.host +
+    '/video_analysis' + 
+    `/streams/${camera_id}/ws`
+  );
+
+  ws.onopen = () => log('ok', `[${camera_id}] WebSocket 已连接`);
+
+  ws.onmessage = (e) => {
+    const data = JSON.parse(e.data);
+
+    // 更新视频画面
+    const img = document.getElementById('stream-img');
+    if (img) img.src = 'data:image/jpeg;base64,' + data.frame;
+
+    // 更新检测结果列表
+    const detList = document.getElementById('det-list');
+    if (detList) {
+      if (data.detections.length === 0) {
+        detList.innerHTML = '<div style="font-family:var(--mono);font-size:11px;color:var(--text3);padding:8px 0">无检测目标</div>';
+      } else {
+        detList.innerHTML = data.detections.map(d => `
+          <div class="det-item">
+            <span class="det-name">${d.class_name}</span>
+            <span class="det-conf">${(d.confidence * 100).toFixed(1)}%</span>
+            <div class="det-bbox">[${d.bbox.join(', ')}]</div>
+          </div>
+        `).join('');
+      }
+    }
+
+    // 更新检测帧计数
+    const badge = document.getElementById('det-badge');
+    if (badge) badge.textContent = `${data.detections.length} 个目标`;
+    frameCount++;
+    document.getElementById('stat-frames').textContent = frameCount;
+  };
+
+  ws.onclose = () => log('warn', `[${camera_id}] WebSocket 断开`);
+  ws.onerror = () => log('error', `[${camera_id}] WebSocket 错误`);
+}
+
+function closeWs() {
+  if (ws) { ws.close(); ws = null; }
+}
+
+// ── Render ────────────────────────────────────────────
+function renderStreamList() {
+  const el = document.getElementById('stream-list');
+  if (!streams.length) {
+    el.innerHTML = '<div class="no-streams">暂无活跃流<br>在上方添加视频源</div>';
+    return;
+  }
+  el.innerHTML = streams.map(s => `
+    <div class="stream-item ${s.camera_id === selectedId ? 'active' : ''}" onclick="selectStream('${s.camera_id}')">
+      <div class="stream-header">
+        <span class="stream-id">${s.camera_id}</span>
+        <span class="status-dot ${s.running ? 'running' : 'stopped'}"></span>
+      </div>
+      <div class="stream-meta">
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:3px">
+          <span class="tag">${s.model}</span>
+          <span class="tag strategy">${s.strategy}</span>
+        </div>
+        <span style="font-size:9px;word-break:break-all">${s.url}</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+function selectStream(id) {
+  selectedId = id;
+  renderStreamList();
+  renderDetail();
+  connectWs(id);
+  document.getElementById('toolbar-actions').style.display = 'flex';
+  document.getElementById('selected-title').textContent = id;
+}
+
+function renderDetail() {
+  const area = document.getElementById('detail-area');
+  const s = streams.find(s => s.camera_id === selectedId);
+
+  if (!s) {
+    area.innerHTML = `<div class="empty-full"><div style="font-size:32px;opacity:.2">⊡</div><div>从左侧选择一路流</div></div>`;
+    document.getElementById('toolbar-actions').style.display = 'none';
+    document.getElementById('selected-title').textContent = '— 选择一路流查看详情';
+    return;
+  }
+
+  const modelOpts = Array.from(document.getElementById('in-model').options)
+    .map(o => `<option value="${o.value}" ${o.value === s.model ? 'selected' : ''}>${o.value}</option>`).join('');
+  const stratOpts = Array.from(document.getElementById('in-strategy').options)
+    .map(o => `<option value="${o.value}" ${o.value === s.strategy ? 'selected' : ''}>${o.value}</option>`).join('');
+
+  area.innerHTML = `
+    <!-- 视频画面 -->
+    <div class="video-panel">
+      <img id="stream-img" src="" alt="" style="display:none;width:100%;height:100%;object-fit:contain">
+      <div class="video-placeholder" id="video-placeholder">
+        <div class="icon">▶</div>
+        <div>等待画面...</div>
+      </div>
+      <div class="detect-badge" id="det-badge">等待检测</div>
+    </div>
+
+    <!-- 右侧控制面板 -->
+    <div class="side-panel">
+      <div class="side-section">
+        <div class="section-label">热切换</div>
+        <div class="form-group" style="margin-bottom:12px">
+          <label>模型</label>
+          <div class="swap-row">
+            <div class="form-group"><select id="swap-model">${modelOpts}</select></div>
+            <button class="btn btn-ghost btn-sm" onclick="swapModel()">切换</button>
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:0">
+          <label>策略</label>
+          <div class="swap-row">
+            <div class="form-group"><select id="swap-strategy">${stratOpts}</select></div>
+            <button class="btn btn-ghost btn-sm" onclick="swapStrategy()">切换</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="side-section">
+        <div class="section-label">流信息</div>
+        <table style="width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11px">
+          ${[['ID', s.camera_id], ['状态', s.running ? '<span style="color:var(--green)">● 运行</span>' : '<span style="color:var(--text3)">○ 停止</span>']].map(([k,v]) => `
+            <tr style="border-bottom:1px solid var(--border)">
+              <td style="padding:6px 0;color:var(--text3);width:40px">${k}</td>
+              <td style="padding:6px 0">${v}</td>
+            </tr>`).join('')}
+        </table>
+      </div>
+
+      <div class="section-label" style="padding:12px 16px 0">实时检测结果</div>
+      <div class="detection-list" id="det-list">
+        <div style="font-family:var(--mono);font-size:11px;color:var(--text3);padding:8px 0">等待检测...</div>
+      </div>
+    </div>
+
+    <!-- 日志占位，让 log-area 在下方 -->
+    <div class="log-area" id="log-area-placeholder" style="display:none"></div>
+  `;
+
+  // 图片加载后隐藏占位
+  const img = document.getElementById('stream-img');
+  img.onload = () => {
+    img.style.display = 'block';
+    const ph = document.getElementById('video-placeholder');
+    if (ph) ph.style.display = 'none';
+  };
+}
+
+// ── Utils ─────────────────────────────────────────────
+function log(level, msg) {
+  const area = document.getElementById('log-area');
+  if (!area) return;
+  const now = new Date().toLocaleTimeString('zh', { hour12: false });
+  const labels = { info: 'INFO', warn: 'WARN', error: 'ERR!', ok: ' OK ' };
+  const line = document.createElement('div');
+  line.className = 'log-line';
+  line.innerHTML = `<span class="log-time">${now}</span><span class="log-level-${level}">[${labels[level]||level}]</span><span>${msg}</span>`;
+  area.prepend(line);
+  if (area.children.length > 60) area.lastChild.remove();
+}
+
+function toast(msg, type = 'info') {
+  const el = document.getElementById('toast');
+  const item = document.createElement('div');
+  item.className = `toast-item ${type}`;
+  item.textContent = msg;
+  el.appendChild(item);
+  setTimeout(() => item.remove(), 3000);
+}
+
+init();
+</script>
+</body>
+</html>

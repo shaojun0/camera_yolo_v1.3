@@ -1,0 +1,30 @@
+# requirements.txt —— camera_yolo
+# 依据本地 camera 环境实际安装版本生成（2026-09-01）
+
+# ── Web 服务 ────────────────────────────────────────────────
+fastapi==0.137.1
+uvicorn==0.49.0
+pydantic==2.13.4
+
+# ── 视频处理 ────────────────────────────────────────────────
+av==17.1.0
+# opencv_python 与 opencv_contrib_python 互斥，二选一；本环境使用 contrib
+opencv_contrib_python==5.0.0.93
+
+# ── 推理（核心依赖，勿注释）────────────────────────────────
+# torch 按平台手动安装：
+#   CUDA:  pip install torch --index-url https://download.pytorch.org/whl/cu124
+#   NPU:   参考华为 Ascend torch_npu 配套版本（offline_packages/arm_packages 已备离线包）
+numpy==2.3.5
+ultralytics==8.4.68
+
+# ── 消息/配置/工具 ─────────────────────────────────────────
+pika==1.4.1
+pyyaml==6.0.3
+requests==2.34.2
+Pillow==12.2.0
+
+# ── 以下仅供 sam3/ 实验代码使用，主服务不需要 ──────────────
+# transformers==5.12.1
+# qwen_vl_utils==0.0.14
+# sam3==0.1.4
