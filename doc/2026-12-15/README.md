@@ -17,7 +17,7 @@
 
 ## 1. 地面拟合结果
 
-项目实际口径（[`verify3d/gravity.py`](../verify3d/gravity.py)）：取画面下部 45% 的有效点，RANSAC 300 次，平面内点阈值取深度的 2%；然后用两个门禁：内点率 ≥35%，且法向 `n_y ≤ -0.25`（`y` 轴向下）。
+项目实际口径（[`verify3d/gravity.py`](../../verify3d/gravity.py)）：取画面下部 45% 的有效点，RANSAC 300 次，平面内点阈值取深度的 2%；然后用两个门禁：内点率 ≥35%，且法向 `n_y ≤ -0.25`（`y` 轴向下）。
 
 | 结果 | 图像数 | 占比 | 内点率中位 | 下部有效点中位 |
 |---|---:|---:|---:|---:|
@@ -102,7 +102,7 @@ RANSAC 迭代不足是一个小因素（整体仅 0.7% 图像可能转为 ground
 
 下图是其中 4 张低内点图的示例；红框为 `fallen`（class 0）、绿框为 `standing`（class 1）、黄框为 `unknown_orientation`（class 2）。框为 GT 标注，不是 MoGe 预测：
 
-![低内点图像中的倒伏标签示例](assets/2026-12-15/fallen_low_inlier_examples.jpg)
+![低内点图像中的倒伏标签示例](fallen_low_inlier_examples.jpg)
 
 | 图像 | 地面内点率 | fallen | standing | unknown |
 |---|---:|---:|---:|---:|
