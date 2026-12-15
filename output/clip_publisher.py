@@ -52,7 +52,31 @@ class ClipPublisher:
         self.mq_save_dir = mq_save_dir
         os.makedirs(self.mq_save_dir, exist_ok=True)
 
+        # 分级报警: tank 检出置信度 ≥ alarm_confidence 才推 MQ;
+        # 低于则只保留落盘(alerts/clips 已由 AlertWorker 先写好)。
+        # 0 或键缺省 = 不分层,全部推送。
+        self.alarm_confidence = float(config.get("alarm_confidence", 0.0))
+
+    def _alarm_gate(self, clip: Clip):
+        """分级报警闸门: 返回 (是否推 MQ, 说明)。
+
+        取本情节内触发检出的最高置信度与 alarm_confidence 比较。
+        alarm_confidence <= 0 时不分层,恒放行。
+        """
+        if self.alarm_confidence <= 0 or not clip.event_detections:
+            return True, ""
+        max_conf = max(d.confidence for d in clip.event_detections)
+        if max_conf >= self.alarm_confidence:
+            return True, ""
+        return False, f"tank检出置信度{max_conf:.2f}低于{self.alarm_confidence:.2f},仅存盘不推送"
+
     def publish(self, clip: Clip):
+        # 分级报警: 置信度不足的情节只落盘(alerts/clips 已写好),不推 MQ
+        ok_push, why = self._alarm_gate(clip)
+        if not ok_push:
+            logger.info(f"[ClipPublisher] {why}: {clip.camera_id}")
+            return
+
         connection = None
         payload = None
         try:

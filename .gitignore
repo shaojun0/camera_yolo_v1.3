@@ -10,8 +10,17 @@ offline_packages/
 eval_work/
 docx_build/
 paper_draft_v8_verify/
+基于点云和重力场检测的氧气瓶倒伏三速判定法_verify/
 logs/
 log/
+*.npz
+
+# ---- 实验缓存（数 GB，可由脚本重建） ----
+cache_cylinders_val_gt/
+cache_experiment_gt/
+
+# ---- ZCode 本地会话 ----
+.zcode/
 
 # ---- 论文稿与中间产物 ----
 *.docx
