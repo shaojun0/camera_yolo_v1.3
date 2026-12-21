@@ -88,11 +88,12 @@ MOGE_WEIGHTS = os.environ.get(
 
 
 class MoGeGravity:
-    """MoGe 点云重力(3D 方案,主管线):地面平面拟合出重力方向 + 瓶身点云 PCA 出轴向。
+    """MoGe 点云重力(3D 方案,主管线):地面拟合出重力 + 瓶身点云几何出轴向。
 
     相对 ParamNet 的优势:轴向与重力同源(同一份点云),且天然免疫
     "径向躺倒"盲区(2D 投影夹角法对顺视线方向躺倒的瓶子必然漏判)。
     固定机位下重力基本静态:calibrate() 一次,之后低频刷新即可。
+    轴向默认仍由 PCA 给出;``ensure_normals`` 为可选的几何规则懒计算法向。
     """
 
     def __init__(self, weights=MOGE_WEIGHTS, device=None):
@@ -108,6 +109,8 @@ class MoGeGravity:
         self.ground_fit_ok = False   # 地面拟合成功才置 True;False 时重力可能来自 ParamNet 兜底
         self.focal = None  # 从点图反推的焦距(像素),供 3D→2D 投影
         self.cx = self.cy = None
+        self.normals = None       # 点图中心差分法向,按需计算(MoGe 点图 -> 几何规则)
+        self.normal_valid = None
 
     @torch.inference_mode()
     def infer_points(self, frame_bgr):
@@ -118,7 +121,23 @@ class MoGeGravity:
         pts = out["points"].float().cpu().numpy()
         valid = out["mask"].bool().cpu().numpy()
         self.points, self.valid = pts, valid
+        self.normals = None
+        self.normal_valid = None
         return pts, valid
+
+    def ensure_normals(self):
+        """Return cached central-difference normals for the current point map.
+
+        Normals are computed lazily so the default PCA/2D pipeline does not pay
+        for them.  ``infer_points`` invalidates the cache on every refresh.
+        """
+        if self.points is None or self.valid is None:
+            return None, None
+        if self.normals is None:
+            from .geometry.normals import point_normals
+
+            self.normals, self.normal_valid = point_normals(self.points, self.valid)
+        return self.normals, self.normal_valid
 
     @staticmethod
     def _plane_from_3(p0, p1, p2):

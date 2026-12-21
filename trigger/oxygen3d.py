@@ -39,6 +39,10 @@ class OxygenTank3DStrategy(BaseTriggerStrategy):
     mask 与 OBB 旋转框最低覆盖率;另有泄漏比检查固定 0.5),不过则退回哨兵结论
     (防遮挡物混入 mask 污染 PCA 轴向);
     patrol_confirm_rounds: 巡逻轮(无 2D 证据)3D 报警需连续 N 轮一致,1=旧行为。
+    geometry_rule: 3D 几何链,``pca``=原 PCA 逻辑;``2d_cyl``=2D minrect AND
+    法向圆柱;``2d``=只看 2D minrect。后两者使用 verify3d.geometry 的新实现。
+    geometry_min_points/geometry_min_whole_points: 2D+圆柱规则的簇点数门和
+    整 mask 小样本门。
     """
 
     def __init__(
@@ -51,7 +55,14 @@ class OxygenTank3DStrategy(BaseTriggerStrategy):
         gate_axis_dev: float = 25.0,
         gate_coverage: float = 0.4,
         patrol_confirm_rounds: int = 2,
+        geometry_rule: str = "pca",
+        geometry_min_points: int = 50,
+        geometry_min_whole_points: int = 0,
     ):
+        if geometry_rule not in ("pca", "2d", "2d_cyl"):
+            raise ValueError(
+                f"geometry_rule must be pca/2d/2d_cyl, got {geometry_rule!r}"
+            )
         self.confidence = confidence
         self.angle_threshold = angle_threshold
         self.bbox_ratio = bbox_ratio
@@ -60,6 +71,9 @@ class OxygenTank3DStrategy(BaseTriggerStrategy):
         self.gate_axis_dev = gate_axis_dev
         self.gate_coverage = gate_coverage
         self.patrol_confirm_rounds = max(int(patrol_confirm_rounds), 1)
+        self.geometry_rule = geometry_rule
+        self.geometry_min_points = int(geometry_min_points)
+        self.geometry_min_whole_points = int(geometry_min_whole_points)
         self._pipe = None               # (est, seg, judge),后台线程构建完成才赋值
         self._pipe_failed = False       # 初始化失败后不再重试
         self._init_started = False      # 防止重复启动初始化线程
@@ -174,6 +188,23 @@ class OxygenTank3DStrategy(BaseTriggerStrategy):
                     v["reason"] = f"3D跳过({ginfo['reason']}),{v['reason']}"
                     return v
                 mask = ginfo["mask"].astype(np.uint8)
+
+            # 新几何链:可选 2D minrect AND 法向圆柱(或仅 2D minrect)。
+            # 这是完整判定路径,不再走下面的 PCA/2D 逐级降级;unknown 时保守不报警。
+            if self.geometry_rule != "pca":
+                r = judge.judge_by_geometry(
+                    mask,
+                    rule=self.geometry_rule,
+                    min_points=self.geometry_min_points,
+                    min_whole_points=self.geometry_min_whole_points,
+                )
+                return {
+                    "tipped": bool(r["tipped"]),
+                    "reason": (
+                        f"几何规则{self.geometry_rule}: {r['reason']}"
+                    ),
+                    "src": "3D",
+                }
 
             from verify3d import merge_collinear_segments, split_mask_components
 

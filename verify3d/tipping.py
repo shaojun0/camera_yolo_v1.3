@@ -209,6 +209,43 @@ class TippingJudge:
         angle = float(np.degrees(np.arccos(np.clip(cos, 0.0, 1.0))))
         return angle > self.angle_thresh, angle, elong
 
+    def judge_by_geometry(
+        self,
+        mask,
+        *,
+        rule="2d_cyl",
+        min_points=50,
+        min_whole_points=0,
+    ):
+        """Judge one mask with the normal-aware geometry rules.
+
+        ``self.gravity`` must be a :class:`verify3d.gravity.MoGeGravity` object
+        with a current point map, 3D gravity vector, focal length and lazily
+        computed normals.  Returns the full decision dict from
+        :func:`verify3d.geometry.judge_mask_geometry`.
+        """
+        from .geometry import judge_mask_geometry
+
+        est = self.gravity
+        if est is None or getattr(est, "points", None) is None:
+            raise RuntimeError("geometry judgement needs a current MoGe point map")
+        if getattr(est, "focal", None) is None or getattr(est, "gravity", None) is None:
+            raise RuntimeError("geometry judgement needs focal length and 3D gravity")
+        normals, normal_valid = est.ensure_normals()
+        return judge_mask_geometry(
+            mask,
+            est.points,
+            est.valid,
+            normals,
+            est.gravity,
+            est.focal,
+            rule=rule,
+            angle_threshold=self.angle_thresh,
+            min_points=min_points,
+            min_whole_points=min_whole_points,
+            normal_valid=normal_valid,
+        )
+
     def judge_by_bbox(self, bbox):
         """bbox 模式:返回 (是否倒伏, 框高/宽比)。"""
         x1, y1, x2, y2 = bbox
