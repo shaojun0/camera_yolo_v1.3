@@ -14,6 +14,7 @@ paper_draft_v8_verify/
 logs/
 log/
 *.npz
+!qgv/features/*.npz
 
 # ---- 实验缓存（数 GB，可由脚本重建） ----
 cache_cylinders_val_gt/
